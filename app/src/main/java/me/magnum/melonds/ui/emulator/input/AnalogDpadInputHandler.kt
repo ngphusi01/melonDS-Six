@@ -1,5 +1,11 @@
 package me.magnum.melonds.ui.emulator.input
 
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import android.widget.ImageView
 import android.view.MotionEvent
 import android.view.View
 import me.magnum.melonds.common.vibration.TouchVibrator
@@ -18,6 +24,11 @@ class AnalogDpadInputHandler(
     private var centerX = 0f
     private var centerY = 0f
     private val pressed = mutableSetOf<Input>()
+    private val stick = StickDrawable()
+
+    init {
+        (dpadView as? ImageView)?.setImageDrawable(stick)
+    }
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         val index = event.actionIndex
@@ -57,6 +68,7 @@ class AnalogDpadInputHandler(
             distance = radius
             moveDpad(v)
         }
+        stick.moveKnob(dx / radius, dy / radius)
         val next = mutableSetOf<Input>()
         if (distance > radius * 0.25f) {
             val nx = dx / distance
@@ -85,8 +97,49 @@ class AnalogDpadInputHandler(
 
     private fun reset(v: View) {
         apply(v, emptySet())
+        stick.moveKnob(0f, 0f)
         pointerId = MotionEvent.INVALID_POINTER_ID
         dpadView.translationX = 0f
         dpadView.translationY = 0f
     }
+}
+
+/** Vòng nền và núm cần; x, y nằm trong khoảng -1..1. */
+private class StickDrawable : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var x = 0f
+    private var y = 0f
+
+    fun moveKnob(newX: Float, newY: Float) {
+        x = newX
+        y = newY
+        invalidateSelf()
+    }
+
+    override fun draw(canvas: Canvas) {
+        val cx = bounds.exactCenterX()
+        val cy = bounds.exactCenterY()
+        val r = minOf(bounds.width(), bounds.height()) / 2f
+
+        paint.style = Paint.Style.FILL
+        paint.color = 0x55000000
+        canvas.drawCircle(cx, cy, r * 0.94f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = r * 0.05f
+        paint.color = 0xCCFFFFFF.toInt()
+        canvas.drawCircle(cx, cy, r * 0.94f, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(cx + x * r * 0.54f, cy + y * r * 0.54f, r * 0.4f, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
