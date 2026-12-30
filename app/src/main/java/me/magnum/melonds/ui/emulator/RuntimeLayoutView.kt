@@ -2,6 +2,7 @@ package me.magnum.melonds.ui.emulator
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.View
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import dagger.hilt.android.AndroidEntryPoint
@@ -10,8 +11,8 @@ import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.domain.model.input.SoftInputBehaviour
 import me.magnum.melonds.domain.model.layout.LayoutComponent
 import me.magnum.melonds.ui.common.LayoutView
+import me.magnum.melonds.ui.emulator.input.AnalogDpadInputHandler
 import me.magnum.melonds.ui.emulator.input.ButtonsInputHandler
-import me.magnum.melonds.ui.emulator.input.DpadInputHandler
 import me.magnum.melonds.ui.emulator.input.FrontendInputHandler
 import me.magnum.melonds.ui.emulator.input.IInputListener
 import me.magnum.melonds.ui.emulator.input.SingleButtonInputHandler
@@ -28,6 +29,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
     @Inject
     lateinit var touchVibrator: TouchVibrator
 
+    private var analogZone: View? = null
     private var currentRuntimeLayout: RuntimeInputLayoutConfiguration? = null
     private var frontendInputHandler: IInputListener? = null
     private var systemInputHandler: IInputListener? = null
@@ -90,7 +92,7 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
 
         val enableHapticFeedback = currentRuntimeLayout.isHapticFeedbackEnabled
         systemInputHandler?.let {
-            getLayoutComponentView(LayoutComponent.DPAD)?.view?.setOnTouchListener(DpadInputHandler(it, enableHapticFeedback, touchVibrator))
+            attachAnalogZone(it, enableHapticFeedback)
             getLayoutComponentView(LayoutComponent.BUTTONS)?.view?.setOnTouchListener(ButtonsInputHandler(it, enableHapticFeedback, touchVibrator))
             getLayoutComponentView(LayoutComponent.BUTTON_L)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.L, enableHapticFeedback, touchVibrator))
             getLayoutComponentView(LayoutComponent.BUTTON_R)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.R, enableHapticFeedback, touchVibrator))
@@ -119,6 +121,18 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         }
 
         updateScreenInputs()
+    }
+
+    private fun attachAnalogZone(listener: IInputListener, enableHapticFeedback: Boolean) {
+        analogZone?.let { removeView(it) }
+        analogZone = null
+        val dpad = getLayoutComponentView(LayoutComponent.DPAD)?.view ?: return
+        val zone = View(context)
+        zone.setOnTouchListener(AnalogDpadInputHandler(dpad, listener, enableHapticFeedback, touchVibrator))
+        zone.isVisible = dpad.isVisible
+        // Nửa trái màn hình. Thêm ở lớp dưới cùng để nút và màn hình cảm ứng DS vẫn được ưu tiên
+        addView(zone, 0, LayoutParams(resources.displayMetrics.widthPixels / 2, LayoutParams.MATCH_PARENT))
+        analogZone = zone
     }
 
     private fun updateScreenInputs() {
@@ -185,5 +199,6 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
                 getLayoutComponentView(component)?.view?.isVisible = true
             }
         }
+        analogZone?.isVisible = getLayoutComponentView(LayoutComponent.DPAD)?.view?.isVisible == true
     }
 }
