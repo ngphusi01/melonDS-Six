@@ -21,5 +21,3 @@ jobs:
         with:
           name: melonDS-can-analog
           path: app/build/outputs/apk/gitHubProd/debug/*.apk
-          name: melonDS-android
-          path: app/build/outputs/apk/gitHubNightly/release/app-gitHub-nightly-release.apk
